@@ -47,6 +47,7 @@ func TestUsers(t *testing.T) {
 	}
 	migrate("000001_init.up.sql")
 	migrate("000002_user_phone.up.sql")
+	migrate("000003_allow_phone_leading_zero.up.sql")
 	repo := postgres.NewUsersRepository(p)
 	app := newApp(service.NewUsersService(repo))
 	ts := httptest.NewServer(app)
@@ -89,7 +90,7 @@ func TestUsers(t *testing.T) {
 	}
 	request("POST", "/users", `{"full_name":"ab"}`, 400)
 	request("POST", "/users", `{"full_name":"Name","phone_number":"+bad"}`, 400)
-	u := decode(request("POST", "/users", `{"full_name":"Иван Иванов","phone_number":"+79991234567"}`, 201))
+	u := decode(request("POST", "/users", `{"full_name":"Иван Иванов","phone_number":"+012345678"}`, 201))
 	if u.Version != 1 || u.PhoneNumber == nil {
 		t.Fatalf("%+v", u)
 	}
@@ -99,15 +100,15 @@ func TestUsers(t *testing.T) {
 		t.Fatal(got)
 	}
 	got = decode(request("PATCH", path, `{"full_name":"Новое имя"}`, 200))
-	if got.Version != 2 || got.PhoneNumber == nil || *got.PhoneNumber != "+79991234567" {
+	if got.Version != 2 || got.PhoneNumber == nil || *got.PhoneNumber != "+012345678" {
 		t.Fatal("omitted phone changed")
 	}
 	got = decode(request("PATCH", path, `{"phone_number":null}`, 200))
 	if got.Version != 3 || got.PhoneNumber != nil {
 		t.Fatal("null phone not persisted")
 	}
-	got = decode(request("PATCH", path, `{"phone_number":"+79990000000"}`, 200))
-	if got.Version != 4 || got.PhoneNumber == nil || *got.PhoneNumber != "+79990000000" {
+	got = decode(request("PATCH", path, `{"phone_number":"+01234567890123"}`, 200))
+	if got.Version != 4 || got.PhoneNumber == nil || *got.PhoneNumber != "+01234567890123" {
 		t.Fatal("phone update not persisted")
 	}
 	request("PATCH", path, `{"full_name":null}`, 400)
@@ -187,13 +188,45 @@ func TestUsers(t *testing.T) {
 	request("GET", path, "", 404)
 	request("PATCH", path, `{}`, 404)
 
+	// Check the database rule directly, bypassing domain/HTTP validation.
+	for _, tc := range []struct {
+		phone string
+		valid bool
+	}{
+		{"+012345678", true},
+		{"+01234567890123", true},
+		{"+000000000", true},
+		{"+123456789", true},
+		{"+01234567", false},
+		{"+012345678901234", false},
+		{"0123456789", false},
+		{"+01234567a", false},
+		{"+01234 6789", false},
+		{"+012345678\n", false},
+	} {
+		_, err := p.Exec(ctx,
+			`INSERT INTO todoapp.users(id,full_name,phone_number) VALUES($1,$2,$3)`,
+			u.ID, "Phone boundary test", tc.phone)
+		if (err == nil) != tc.valid {
+			t.Fatalf("database phone %q: err=%v, valid=%v", tc.phone, err, tc.valid)
+		}
+		if tc.valid {
+			if _, err := p.Exec(ctx, "DELETE FROM todoapp.users WHERE id=$1", u.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	migrate("000003_allow_phone_leading_zero.down.sql")
 	migrate("000002_user_phone.down.sql")
 	var count int
 	if err := p.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema='todoapp' AND table_name='users' AND column_name='phone_number'`).Scan(&count); err != nil || count != 0 {
 		t.Fatal("phone rollback failed", err)
 	}
 	migrate("000002_user_phone.up.sql")
+	migrate("000003_allow_phone_leading_zero.up.sql")
 	request("POST", "/users", `{"full_name":"After rollback"}`, 201)
+	migrate("000003_allow_phone_leading_zero.down.sql")
 	migrate("000002_user_phone.down.sql")
 	migrate("000001_init.down.sql")
 }

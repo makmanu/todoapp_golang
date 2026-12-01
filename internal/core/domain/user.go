@@ -39,7 +39,7 @@ type UserPatch struct {
 	PhoneNumber Nullable[string]
 }
 
-var phonePattern = regexp.MustCompile(`^\+[1-9][0-9]{8,13}$`)
+var phonePattern = regexp.MustCompile(`^\+[0-9]{9,14}$`)
 
 func CreateUser(fullName string, phoneNumber *string) (User, error) {
 	var b [16]byte
@@ -63,7 +63,7 @@ func (u User) Validate() error {
 		return fmt.Errorf("full_name must contain 3–100 Unicode characters without NUL: %w", coreerrors.ErrInvalidArgument)
 	}
 	if u.PhoneNumber != nil && !phonePattern.MatchString(*u.PhoneNumber) {
-		return fmt.Errorf("phone_number must start with + and contain 9–14 digits, first digit nonzero: %w", coreerrors.ErrInvalidArgument)
+		return fmt.Errorf("phone_number must start with + and contain 9–14 digits: %w", coreerrors.ErrInvalidArgument)
 	}
 	return nil
 }
