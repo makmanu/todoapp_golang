@@ -18,7 +18,10 @@ func TestUserInvariants(t *testing.T) {
 	}{
 		{"unicode minimum", "Иван", nil, true},
 		{"hundred runes", strings.Repeat("я", 100), ptr("+79991234567"), true},
-		{"short", "Ян", nil, false},
+		{"short Cyrillic name", "Ян", nil, true},
+		{"short Latin name", "Li", nil, true},
+		{"single Unicode character", "李", nil, true},
+		{"empty name", "", nil, false},
 		{"long", strings.Repeat("я", 101), nil, false},
 		{"NUL", "ab\x00c", nil, false},
 		{"phone no plus", "Name", ptr("79991234567"), false},

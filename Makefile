@@ -1,4 +1,4 @@
-include .env
+-include .env
 export
 
 .DEFAULT_GOAL := help

@@ -46,7 +46,7 @@ func TestUsers(t *testing.T) {
 		}
 	}
 	migrate("000001_init.up.sql")
-	migrate("000002_user_phone.up.sql")
+	migrate("000002_complete_schema.up.sql")
 	migrate("000003_allow_phone_leading_zero.up.sql")
 	repo := postgres.NewUsersRepository(p)
 	app := newApp(service.NewUsersService(repo))
@@ -88,9 +88,9 @@ func TestUsers(t *testing.T) {
 	if string(bytes.TrimSpace(request("GET", "/users", "", 200))) != "[]" {
 		t.Fatal("empty list is not []")
 	}
-	request("POST", "/users", `{"full_name":"ab"}`, 400)
+	request("POST", "/users", `{"full_name":""}`, 400)
 	request("POST", "/users", `{"full_name":"Name","phone_number":"+bad"}`, 400)
-	u := decode(request("POST", "/users", `{"full_name":"Иван Иванов","phone_number":"+012345678"}`, 201))
+	u := decode(request("POST", "/users", `{"full_name":"Li","phone_number":"+012345678"}`, 201))
 	if u.Version != 1 || u.PhoneNumber == nil {
 		t.Fatalf("%+v", u)
 	}
@@ -99,8 +99,8 @@ func TestUsers(t *testing.T) {
 	if got.FullName != u.FullName {
 		t.Fatal(got)
 	}
-	got = decode(request("PATCH", path, `{"full_name":"Новое имя"}`, 200))
-	if got.Version != 2 || got.PhoneNumber == nil || *got.PhoneNumber != "+012345678" {
+	got = decode(request("PATCH", path, `{"full_name":"李"}`, 200))
+	if got.Version != 2 || got.FullName != "李" || got.PhoneNumber == nil || *got.PhoneNumber != "+012345678" {
 		t.Fatal("omitted phone changed")
 	}
 	got = decode(request("PATCH", path, `{"phone_number":null}`, 200))
@@ -112,7 +112,7 @@ func TestUsers(t *testing.T) {
 		t.Fatal("phone update not persisted")
 	}
 	request("PATCH", path, `{"full_name":null}`, 400)
-	request("PATCH", path, `{"full_name":"ab","phone_number":null}`, 400)
+	request("PATCH", path, `{"full_name":"","phone_number":null}`, 400)
 	got = decode(request("GET", path, "", 200))
 	if got.Version != 4 || got.PhoneNumber == nil {
 		t.Fatal("invalid patch changed persisted data")
@@ -218,16 +218,16 @@ func TestUsers(t *testing.T) {
 	}
 
 	migrate("000003_allow_phone_leading_zero.down.sql")
-	migrate("000002_user_phone.down.sql")
+	migrate("000002_complete_schema.down.sql")
 	var count int
 	if err := p.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema='todoapp' AND table_name='users' AND column_name='phone_number'`).Scan(&count); err != nil || count != 0 {
 		t.Fatal("phone rollback failed", err)
 	}
-	migrate("000002_user_phone.up.sql")
+	migrate("000002_complete_schema.up.sql")
 	migrate("000003_allow_phone_leading_zero.up.sql")
 	request("POST", "/users", `{"full_name":"After rollback"}`, 201)
 	migrate("000003_allow_phone_leading_zero.down.sql")
-	migrate("000002_user_phone.down.sql")
+	migrate("000002_complete_schema.down.sql")
 	migrate("000001_init.down.sql")
 }
 func newApp(s usershttp.UsersService) http.Handler {

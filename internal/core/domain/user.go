@@ -59,8 +59,8 @@ func (u User) Validate() error {
 	if u.Version < 1 {
 		return fmt.Errorf("version must be positive: %w", coreerrors.ErrInvalidArgument)
 	}
-	if !utf8.ValidString(u.FullName) || utf8.RuneCountInString(u.FullName) < 3 || utf8.RuneCountInString(u.FullName) > 100 || strings.ContainsRune(u.FullName, 0) {
-		return fmt.Errorf("full_name must contain 3–100 Unicode characters without NUL: %w", coreerrors.ErrInvalidArgument)
+	if !utf8.ValidString(u.FullName) || utf8.RuneCountInString(u.FullName) < 1 || utf8.RuneCountInString(u.FullName) > 100 || strings.ContainsRune(u.FullName, 0) {
+		return fmt.Errorf("full_name must contain 1–100 Unicode characters without NUL: %w", coreerrors.ErrInvalidArgument)
 	}
 	if u.PhoneNumber != nil && !phonePattern.MatchString(*u.PhoneNumber) {
 		return fmt.Errorf("phone_number must start with + and contain 9–14 digits: %w", coreerrors.ErrInvalidArgument)

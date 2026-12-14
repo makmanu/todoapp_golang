@@ -37,7 +37,7 @@ func (f *fakeRepository) DeleteUser(context.Context, domain.UserID) error { retu
 func TestServiceRejectsInvalidDataBeforeWrite(t *testing.T) {
 	f := &fakeRepository{}
 	s := NewUsersService(f)
-	if _, err := s.CreateUser(context.Background(), "ab", nil); !errors.Is(err, coreerrors.ErrInvalidArgument) || f.saves != 0 {
+	if _, err := s.CreateUser(context.Background(), "", nil); !errors.Is(err, coreerrors.ErrInvalidArgument) || f.saves != 0 {
 		t.Fatalf("%v, saves=%d", err, f.saves)
 	}
 	n := -1
